@@ -97,7 +97,7 @@ class WIFI {
         }
     }
     static Connect = {
-        LazikDirect: async (addr = "10.0.0.1", port = 8765, auto = false) => {
+        LazikDirect: async (addr = "192.168.255.1", port = 6767, auto = false) => {
             let dev = new WebSocket("ws://" + addr + ":" + port);
             // console.log("\"LAZIK DIRECT\" CONNECTED (WIFI)")
             console.log(dev)
@@ -180,7 +180,7 @@ class WIFI {
             WIFI.TryConnectDevice(dev, auto)
         }
     }
-    static async TryConnectDevice(addr = "10.0.0.1", port = 8765, auto = false) {
+    static async TryConnectDevice(addr = "192.168.255.1", port = 6767, auto = false) {
         WIFI.Connect.LazikDirect(addr, port, auto)
         // WIFI.Connect.Steamdeck(dev, auto)
     }
