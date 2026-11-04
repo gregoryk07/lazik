@@ -1,164 +1,151 @@
-import usb_setup as usbhid
+########################################
+# Code made by: Grzegorz "gregoryk07" Krupa
+# First made date: 04.11.2026
+# Modification date: 04.11.2026
+#
+# Code snippets used:
+# Base asyncio websocket server - https://websockets.readthedocs.io/en/stable/reference/asyncio/server.html
+########################################
+import asyncio
+from websockets.asyncio.server import serve
+from lazik_logs import log, Colors
+import threading
 import time
-import json
-from datetime import datetime
-import os
-import psutil
-import motors as motors
-import glob # UDC PATH FILTERING BECAUSE OF ASTERISK (*)
-import statusLED as ledStatus
-
-hardwareAttached = True
-
-lastUSBConnectState = "not attached"
+import logic
+import statusLED as sLED
+import motors as driveMotors
+from LCD1602 import CharLCD1602
 
 
-version = "v0"
+connected_clients = set()
 
-steer = [0, 0]
+threads = []
 
-engines = [0, 0, 0, 0]
+wantsToQuit = False
 
-def get_cpu_temperature():
+t_lock = threading.Lock()
+
+async def handler(websocket):
     try:
-        with open("/sys/class/thermal/thermal_zone0/temp", "r") as f:
-            return round(float(f.read().strip()) / 1000.0, 1)
-    except Exception:
-        return 0.0
+        log("CLIENT CONNECTED", "WEBSOCKET", "CONNECTION HANDLER")
+        connected_clients.add(websocket)
+        async for message in websocket:
+            # await websocket.send(message)
+            log("MESSAGE FROM CONNECTION: " + str(message), "WEBSOCKET", "COMMUNICATION")
+            await websocket.send(logic.handleCommand(message))
 
-lastLog = ""
+    except Exception as ex:
+        log("ERROR WHILE HANDLING CONNECTION", "WEBSOCKET", "CONNECTION HANDLER")
+        print(ex)
+        pass
+    finally:
+        connected_clients.discard(websocket)
+        log("CLIENT DISCONNECTED", "WEBSOCKET", "CONNECTION HANDLER")
 
-def log(log):
-    global lastLog
-    if(log == lastLog):
-        return
-    lastLog = log
-    now = datetime.now()
-    with open("logs/" + str(now.strftime("%Y-%m-%d")) + "-logdump.log", "a") as file:
-        nowFormatted = now.strftime("%Y-%m-%d %H:%M:%S")
-        file.write(f"[{nowFormatted}] {log}\n")
-    print(log)
-log("START")
-def sendStatus():
-    psutil.cpu_percent(interval=None)
-    dataPacket = {
-        "name": "lazik",
-        "version": version,
-        "time": time.time(),
-        "engines": {
-            "fl": engines[0],
-            "fr": engines[1],
-            "rl": engines[2],
-            "rr": engines[3]
-        },
-        "steer": {
-            "fl" : steer[0],
-            "fr" : steer[1]
-        },
-        "cpu_temp": get_cpu_temperature(),
-        "cpu_load": psutil.cpu_percent(interval=None)
-    }
+def loop():
+    count = 0
+    lastErrMsg = "NO ERROR"
+    errCount = 0
+    lastWebsocketCount = 0
+    while not wantsToQuit:
+        try:
+            if lastWebsocketCount != len(connected_clients):
+                lastWebsocketCount = len(connected_clients)
+                if lastWebsocketCount >= 1:
+                    sLED.rgb(0, 1, 1)
+                    log("WEBSOCKET LED ON", "MAIN", "LOOP")
+                else:
+                    log("WEBSOCKET LED OFF", "MAIN", "LOOP")
+                    sLED.rgb(0, 1, 0)
+            # websocketConnectedText = "NONE"
+            # if len(connected_clients) == 1:
+            #     websocketConnectedText = "ONE"
+            # if len(connected_clients) > 1:
+            #     websocketConnectedText = "MANY"
+            # print(Colors.LIGHT_BLUE + "LOOP " + str(count) + Colors.END + "\t" + Colors.RED + "Error count: " + str(errCount) + "\tLast loop error: " + lastErrMsg + Colors.END + "\t" + Colors.LIGHT_GREEN + "Connected websocket clinets: " + websocketConnectedText + Colors.END, end="\r")
+            # count = count + 1
+            # if count >= 10:
+            #     count = 0
+            time.sleep(0.1)
+        except Exception as ex:
+            lastErrMsg = ex
+            errCount = errCount + 1
+            
 
-    json_str = json.dumps(dataPacket)
-    print(json_str)
-    usbhid.send_data(json_str)
+ip_port = 6767
+ip_address = "0.0.0.0"
 
-def usbcmdrun():
-    global engines
-    global steer
-    global version
-    global hardwareAttached
-    global lastUSBConnectState
-
-    udc_paths = glob.glob('/sys/class/udc/*/state')
-
-    with open(udc_paths[0], 'r') as state_file:
-        state = state_file.read().strip("\n")
-        if state != lastUSBConnectState:
-            log("USB STATUS CHANGED: " + lastUSBConnectState + " -> " + state)
-            lastUSBConnectState = state
-            ledStatus.rgb(0, 1, 1)
-            match lastUSBConnectState:
-                case "not attached":
-                    ledStatus.rgb(0, 1, 0)
-                case "configured":
-                    ledStatus.rgb(0, 0, 1)
-                
-
-    with open('/dev/hidg0', 'rb') as fd:
-        request_bytes = fd.read(64)
-    
-    command = request_bytes.decode('utf-8').replace('\0', '').strip()
-    print(command)
-    if command == "DUMPDIR":
-        with os.scandir("logs/") as d:
-            files = []
-            for e in d:
-                if(not e.is_dir()):
-                    fsize = e.stat().st_size
-                    fname = e.name
-                    files.append({"name": fname, "size": fsize})
-            print(files)
-            usbhid.send_data(json.dumps({"action" : "dumpdir", "files": files}))
-    if "DUMPLOG" in command:
-        requested_fname = command.split()[1]
-        with open("logs/" + str(requested_fname), "r") as f:
-            logs = f.read()
-            usbhid.send_data(json.dumps({"action" : "dumplog", "name" : requested_fname, "log": logs}))
-    if command == "KILLENGINES":
-        engines = [0, 0, 0, 0]
-        motors.motor(128)
-        sendStatus()
-    if "SETENGINE" in command:
+async def main():
+    async with serve(handler, ip_address, ip_port):
+        count = 0
         
-        print("ENGINE " + command.split()[1] + " = " + str(command.split()[2]))
-        engines[int(command.split()[1])] = int(command.split()[2])
-        desiredMotorSpeed = int(command.split()[2])
-        desiredMotorSpeed = max(-100, desiredMotorSpeed)
-        desiredMotorSpeed = min(100, desiredMotorSpeed)
-        mappedMotorSpeed = 128 + (desiredMotorSpeed * 128 / 100)
-        mappedMotorSpeed = max(0, mappedMotorSpeed)
-        mappedMotorSpeed = min(255, mappedMotorSpeed)
-        motors.motor(mappedMotorSpeed)
-        sendStatus()
-    if "SETSTEER" in command:
-        cmdsplit = command.split()
-        print("STEER = " + str(cmdsplit[1]))
-        steer[0], steer[1] = cmdsplit[1], cmdsplit[1]
-        sendStatus()
-    # sendStatus()
-    if command == "GET_DATA":
-        sendStatus()
+        await asyncio.get_running_loop().create_future()  # run forever
+
+lcd = None
 
 if __name__ == "__main__":
-    ledStatus.setup()
-    ledStatus.rgb(1, 1, 1)
-
-    time.sleep(1)
-    log(" ")
-    log(" ")
-    log("----------")
-    log(" ")
-    log(" ")
-    log("ŁAZIK SOFT LOADING")
-    log(version)
-    # hardwareAttached = motors.setup()
-    if not hardwareAttached:
-        log("HARDWARE NOT DETECTED, RUNNING IN HEADLESS MODE")
-    usbhid.create_custom_hid_gadget()
-    log("ŁAZIK SOFT READY")
-    ledStatus.rgb(0, 1, 0)
-    while True:
-        # print(f"VEL: {engines}\nINFO: {lastmsg}", end="\n\r\r")
+    try:
+        asciiart = [
+            "--------------------------------------------------",
+            " ",
+            "                    LAZIK OS",
+            "                      v2.0",
+            " ",
+            "--------------------------------------------------"
+        ]
+        for l in asciiart:
+            print(l)
+        log("START", "MAIN", "STARTUP")
         try:
-            usbcmdrun()
-        except KeyboardInterrupt:
-            log("STOP")
-            motors.destroy()
-            exit()
-        except Exception as e:
+            lcd = CharLCD1602()
+            lcd.init_lcd()
+            log("DEBUG LCD FOUND", "MAIN", "STARTUP")
+            lcd.write(0, 0, "Hello")
+            lcd.write(0, 1, "Debug LCD ready")
+        except Exception as ex:
+            print(ex)
             pass
-            # log(f"Error {e}")
-    # usbhid.handle_requests()
-log("STOP")
-motors.destroy()
+        log("CREATED THREAD FOR LOGIC LOOP", "MAIN", "STARTUP")
+        sLED.setup()
+        sLED.rgb(1, 0, 0)
+        log("CREATING THREAD FOR LOGIC LOOP...", "MAIN", "STARTUP")
+        t_logic_loop = threading.Thread(target=loop)
+        threads.append(t_logic_loop)
+        t_logic_loop.start()
+        log("INITIALIZED PINS FOR STATUS LED", "MAIN", "STARTUP")
+        driveMotors.setup()
+        log("INITIALIZED PINS FOR DRIVE ENGINES", "MAIN", "STARTUP")
+        log("FORWARDING MODULES TO LOGIC SCRIPT...", "MAIN", "STARTUP")
+        logic.setup("2.0", driveMotors, sLED)
+        log("MODULES FORWARDED TO LOGIC SCRIPT SUCCESSFULLY", "MAIN", "STARTUP")
+        sLED.rgb(1, 0, 1)
+        if lcd is not None:
+            lcd.clear()
+            lcd.write(0, 0, "Engine test")
+            lcd.write(0, 1, "Forward")
+        driveMotors.motor(1)
+        time.sleep(1)
+        if lcd is not None:
+            lcd.clear()
+            lcd.write(0, 0, "Engine test")
+            lcd.write(0, 1, "Backwards")
+        driveMotors.motor(-1)
+        time.sleep(1)
+        driveMotors.motor(0)
+        log("DRIVE ENGINE TEST DONE", "MAIN", "STARTUP")
+        sLED.rgb(0, 1, 0)
+        if lcd is not None:
+            lcd.clear()
+            lcd.write(0, 0, "Startup sequence")
+            lcd.write(0, 1, "Done!")
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        wantsToQuit = True
+        t_logic_loop.join()
+    except Exception as ex:
+        log("ERROR: " + str(ex), "MAIN", "STARTUP")
+    finally:
+        log("SHUTING DOWN...", "MAIN", "PRE QUIT")
+        if lcd is not None:
+            lcd.clear()
+            lcd.init_lcd(bl=0)

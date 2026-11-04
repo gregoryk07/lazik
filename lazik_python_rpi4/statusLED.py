@@ -1,3 +1,8 @@
+########################################
+# Code made by: Grzegorz "gregoryk07" Krupa
+# First made date: 04.11.2026
+# Modification date: 04.11.2026
+########################################
 from gpiozero import LED
 
 setupDone = False
