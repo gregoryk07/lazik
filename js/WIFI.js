@@ -184,6 +184,45 @@ class WIFI {
         WIFI.Connect.LazikDirect(addr, port, auto)
         // WIFI.Connect.Steamdeck(dev, auto)
     }
+    static Lazik = {
+        setThrottle : (val) => {
+            try {
+                if (WIFI.LAZIK_DIRECT.readyState == WebSocket.OPEN) {
+                    WIFI.LAZIK_DIRECT.send(new Uint8Array([0x05, Math.min(100, Math.max(0, Math.abs(val))) / 100 * 255, (val >= 0 ? 0x00 : 0x01)]))
+                }
+                else {
+                    console.warn("Device not connected.");
+                }
+            } catch (error) {
+                console.warn("Device not connected.")
+            }
+        },
+        killThrottle : () => {
+            try {
+                if (WIFI.LAZIK_DIRECT.readyState == WebSocket.OPEN) {
+                    WIFI.LAZIK_DIRECT.send(new Uint8Array([0x04]))
+                }
+                else {
+                    console.warn("Device not connected.");
+                }
+            } catch (error) {
+                console.warn("Device not connected.")
+            }
+        },
+        setSteer : (val) => {
+            try{
+                if (WIFI.LAZIK_DIRECT.readyState == WebSocket.OPEN) {
+                    WIFI.LAZIK_DIRECT.send(new Uint8Array([0x06, Math.min(100, Math.max(0, Math.abs(val))) / 100 * 255, (val >= 0 ? 0x00 : 0x01)]))
+                }
+                else{
+                    console.warn("Device not connected.")
+                }
+            }
+            catch {
+                console.warn("Device not connected.")
+            }
+        }
+    }
 }
 // navigator.hid.addEventListener("connect", (e) => {
 //     WIFI.TryConnectDevice(e.device, true);
