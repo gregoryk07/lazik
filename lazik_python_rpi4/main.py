@@ -7,7 +7,7 @@
 # Base asyncio websocket server - https://websockets.readthedocs.io/en/stable/reference/asyncio/server.html
 ########################################
 import asyncio
-from websockets.asyncio.server import serve
+from websockets.asyncio.server import serve, broadcast
 from lazik_logs import log, Colors
 import threading
 import time
@@ -16,6 +16,9 @@ import statusLED as sLED
 import motors as driveMotors
 from LCD1602 import CharLCD1602
 import servos as servos
+from camera import HotPlugCamera
+
+cam = HotPlugCamera(jpeg_quality=70)
 
 
 connected_clients = set()
@@ -23,6 +26,8 @@ connected_clients = set()
 threads = []
 
 wantsToQuit = False
+
+ws_loop = None
 
 t_lock = threading.Lock()
 
@@ -58,15 +63,15 @@ def loop():
                 else:
                     log("WEBSOCKET LED OFF", "MAIN", "LOOP")
                     sLED.rgb(0, 1, 0)
-            # websocketConnectedText = "NONE"
-            # if len(connected_clients) == 1:
-            #     websocketConnectedText = "ONE"
-            # if len(connected_clients) > 1:
-            #     websocketConnectedText = "MANY"
-            # print(Colors.LIGHT_BLUE + "LOOP " + str(count) + Colors.END + "\t" + Colors.RED + "Error count: " + str(errCount) + "\tLast loop error: " + lastErrMsg + Colors.END + "\t" + Colors.LIGHT_GREEN + "Connected websocket clinets: " + websocketConnectedText + Colors.END, end="\r")
-            # count = count + 1
-            # if count >= 10:
-            #     count = 0
+            
+            if len(connected_clients) > 0 and ws_loop is not None:
+                frame_bytes = cam.get_frame_bytes()
+                if frame_bytes is not None:
+                    # Schedule broadcast safely on the asyncio event loop thread
+                    ws_loop.call_soon_threadsafe(
+                        broadcast, list(connected_clients), frame_bytes
+                    )
+
             time.sleep(0.1)
         except Exception as ex:
             lastErrMsg = ex
@@ -77,10 +82,10 @@ ip_port = 6767
 ip_address = "0.0.0.0"
 
 async def main():
+    global ws_loop
+    ws_loop = asyncio.get_running_loop()
     async with serve(handler, ip_address, ip_port):
-        count = 0
-        
-        await asyncio.get_running_loop().create_future()  # run forever
+        await ws_loop.create_future()  # run forever
 
 lcd = None
 

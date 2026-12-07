@@ -1,46 +1,8 @@
 class WIFI {
-    static videoFrameBuffer = []
-    static createFrame() {
-        const validChunks = WIFI.videoFrameBuffer.filter(el => el !== undefined);
-
-        if (validChunks.length === 0) {
-            WIFI.videoFrameBuffer = [];
-            return;
-        }
-
-        const totalLength = validChunks.reduce((sum, arr) => sum + arr.length, 0);
-        const videoPacket = new Uint8Array(totalLength);
-
-        let offset = 0;
-        for (const chunk of validChunks) {
-            videoPacket.set(chunk, offset);
-            offset += chunk.length;
-        }
-
-        // Szukamy poprawnego końca JPEG (0xFF, 0xD9) i obcinamy śmieci
-        let cleanPacket = videoPacket;
-        let foundEnd = false;
-
-        for (let i = videoPacket.length - 2; i >= 0; i--) {
-            if (videoPacket[i] === 0xFF && videoPacket[i + 1] === 0xD9) {
-                cleanPacket = videoPacket.subarray(0, i + 2);
-                foundEnd = true;
-                break;
-            }
-        }
-
-        if (!foundEnd) {
-            console.warn("Nie znaleziono poprawnego znacznika końca JPEG (FF D9)!");
-        }
-
-        // 5. Resetujemy bufor na kolejną klatkę
-        WIFI.videoFrameBuffer = [];
-
-        // Tworzymy Blob z oczyszczonych bajtów
-        const b = new Blob([cleanPacket], { type: 'image/jpeg' });
-        const link = URL.createObjectURL(b);
-
-        return link;
+    static createFrame(bytes) {
+        const blob = new Blob([bytes], { type : "image/jpeg" });
+        const url = URL.createObjectURL(blob);
+        return url;
     }
     // DRIVERS
     static LAZIK_DIRECT = null
@@ -62,37 +24,16 @@ class WIFI {
         }
     }
     static handleData = {
-        LazikDirect(reportId, bytes) {
-            switch (reportId) {
-                case 1:
-                    if (bytes[0] == 0xA0) { // arm position callback (every 2 sec)
-                        WIFI.deviceData.LazikDirect.armPosition.baseY = bytes[1] / 255 * 360;
-                        WIFI.deviceData.LazikDirect.armPosition.alpha = bytes[2] / 255 * 360;
-                        WIFI.deviceData.LazikDirect.armPosition.beta = bytes[3] / 255 * 360;
-                        dispatchEvent(new CustomEvent("LAZIK_ARMUPDATE"));
+        LazikDirect(bytes) {
+            // console.log("HANDLE", bytes[0], bytes[1], bytes[2])
+            if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            {
+                const framelink = WIFI.createFrame(bytes)
+                dispatchEvent(new CustomEvent("CAMERA_FRAME_RECEIVED", {
+                    detail: {
+                        link: framelink
                     }
-                    break;
-
-                case 2:
-
-                    if (bytes[0] == 0x01) {
-                        const packet = new Uint8Array(bytes);
-
-                        const dataChunk = packet.subarray(2);
-                        // console.log(dataChunk);
-
-                        WIFI.videoFrameBuffer[bytes[1]] = dataChunk;
-                    }
-                    else if (bytes[0] == 0x02) {
-                        const framelink = WIFI.createFrame();
-                        dispatchEvent(new CustomEvent("CAMERA_FRAME_RECEIVED", {
-                            detail: {
-                                link: framelink
-                            }
-                        }))
-                    }
-                    // console.log("UNIMPLEMENTED")
-                    break;
+                }))
             }
         }
     }
@@ -101,6 +42,7 @@ class WIFI {
             let dev = new WebSocket("ws://" + addr + ":" + port);
             // console.log("\"LAZIK DIRECT\" CONNECTED (WIFI)")
             console.log(dev)
+            dev.binaryType = "arraybuffer"
             dev.onopen = () => {
 
                 dispatchEvent(
@@ -139,7 +81,7 @@ class WIFI {
                         data: e
                     }
                 }))
-                WIFI.handleData.LazikDirect(e);
+                WIFI.handleData.LazikDirect(new Uint8Array(e.data));
             }
             // VARIABLES AVAILABLE:
             // dev
