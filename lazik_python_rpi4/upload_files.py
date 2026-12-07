@@ -114,7 +114,8 @@ if __name__ == "__main__":
         "main.py": "/home/gregoryk07/lazik_rev2/main.py",
         "motors.py": "/home/gregoryk07/lazik_rev2/motors.py",
         "statusLED.py": "/home/gregoryk07/lazik_rev2/statusLED.py",
-        "LCD1602.py": "/home/gregoryk07/lazik_rev2/LCD1602.py"
+        "LCD1602.py": "/home/gregoryk07/lazik_rev2/LCD1602.py",
+        "servos.py" : "/home/gregoryk07/lazik_rev2/servos.py"
     }
 
     COMMAND_TO_RUN = "sudo -S systemctl restart lazik_rev2"

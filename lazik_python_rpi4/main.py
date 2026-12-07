@@ -15,6 +15,7 @@ import logic
 import statusLED as sLED
 import motors as driveMotors
 from LCD1602 import CharLCD1602
+import servos as servos
 
 
 connected_clients = set()
@@ -115,37 +116,67 @@ if __name__ == "__main__":
         log("INITIALIZED PINS FOR STATUS LED", "MAIN", "STARTUP")
         driveMotors.setup()
         log("INITIALIZED PINS FOR DRIVE ENGINES", "MAIN", "STARTUP")
+        servos.setup()
+        log("INITIALIZED SERVOS", "MAIN", "STARTUP")
         log("FORWARDING MODULES TO LOGIC SCRIPT...", "MAIN", "STARTUP")
-        logic.setup("2.0", driveMotors, sLED)
+        logic.setup("2.0", driveMotors, sLED, servos)
         log("MODULES FORWARDED TO LOGIC SCRIPT SUCCESSFULLY", "MAIN", "STARTUP")
         sLED.rgb(1, 0, 1)
-        if lcd is not None:
+        try:
             lcd.clear()
             lcd.write(0, 0, "Engine test")
             lcd.write(0, 1, "Forward")
+        except:
+            pass
         driveMotors.motor(1)
         time.sleep(1)
-        if lcd is not None:
+        try:
             lcd.clear()
             lcd.write(0, 0, "Engine test")
             lcd.write(0, 1, "Backwards")
+        except:
+            pass
         driveMotors.motor(-1)
         time.sleep(1)
         driveMotors.motor(0)
         log("DRIVE ENGINE TEST DONE", "MAIN", "STARTUP")
+        try:
+            lcd.clear()
+            lcd.write(0, 0, "Steer test")
+            lcd.write(0, 1, "Left")
+        except:
+            pass
+        servos.setSteer(-1)
+        time.sleep(0.5)
+        try:
+            lcd.clear()
+            lcd.write(0, 0, "Steer test")
+            lcd.write(0, 1, "Right")
+        except:
+            pass
+        servos.setSteer(1)
+        time.sleep(0.5)
+        servos.setSteer(0)
+        log("STEER SERVOS TEST DONE", "MAIN", "STARTUP")
+        
         sLED.rgb(0, 1, 0)
-        if lcd is not None:
+        try:
             lcd.clear()
             lcd.write(0, 0, "Startup sequence")
             lcd.write(0, 1, "Done!")
+        except:
+            pass
         asyncio.run(main())
     except KeyboardInterrupt:
         wantsToQuit = True
         t_logic_loop.join()
     except Exception as ex:
         log("ERROR: " + str(ex), "MAIN", "STARTUP")
+        print("HERE")
     finally:
         log("SHUTING DOWN...", "MAIN", "PRE QUIT")
-        if lcd is not None:
+        try:
             lcd.clear()
             lcd.init_lcd(bl=0)
+        except:
+            pass

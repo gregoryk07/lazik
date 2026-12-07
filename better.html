@@ -6,6 +6,22 @@
     <link rel="stylesheet" href="style.css">
     <script src="js/USBHID.js"></script>
     <script src="js/WIFI.js"></script>
+    <script>
+        function steer_change(){
+            WIFI.Lazik.setSteer(document.getElementById("steer_slider").value)
+        }
+        function steer_reset(){
+            document.getElementById("steer_slider").value = 0;
+            steer_change()
+        }
+        function throttle_change(){
+            WIFI.Lazik.setThrottle(document.getElementById("throttle_slider").value)
+        }
+        function throttle_reset(){
+            document.getElementById("throttle_slider").value = 0;
+            WIFI.Lazik.killThrottle()
+        }
+    </script>
     <title>Łazik</title>
 </head>
 <body>
@@ -19,9 +35,14 @@
     </nav>
     <main id="main">
         <div>
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Quos praesentium incidunt dicta quam. Libero accusantium adipisci nisi, architecto quas tenetur eius, inventore cum perspiciatis recusandae, distinctio voluptates aut iusto expedita quae ullam possimus. Consequatur pariatur aliquid, repellendus ratione at veritatis. Non ipsum et hic enim harum tempore quia aliquam est perferendis velit, at eligendi, excepturi fugit, veritatis nemo? Perspiciatis adipisci voluptas omnis similique, est aliquid placeat optio aut aperiam obcaecati totam vitae nesciunt molestias nam doloribus porro repudiandae culpa veritatis explicabo veniam! Nulla minus dolorem reiciendis nesciunt placeat fugiat ratione in incidunt illum sapiente! Doloremque praesentium assumenda beatae voluptatum cumque, iure quaerat voluptatem porro inventore maiores, animi illum. Voluptate consequatur quae praesentium, repellat inventore voluptatum eveniet odio, laboriosam facilis sint, ad eaque! Iste voluptatum blanditiis, aspernatur aperiam eum ea incidunt aut at, facilis eligendi temporibus sit voluptates, quisquam odit vitae consectetur non nesciunt dolor doloribus necessitatibus totam! Ullam deleniti quidem molestiae, neque minima numquam ut sint velit quia reiciendis commodi quisquam quod, aliquid eos, possimus suscipit alias necessitatibus. Laudantium nulla eum iste iusto porro dicta aliquid necessitatibus aut molestias commodi in accusamus, pariatur facilis harum illo perferendis. Esse, reiciendis repellat. Blanditiis rerum tempore, architecto omnis accusamus aliquid pariatur inventore earum.
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Quos praesentium incidunt dicta quam. Libero accusantium adipisci nisi, architecto quas tenetur eius, inventore cum perspiciatis recusandae, distinctio voluptates aut iusto expedita quae ullam possimus. Consequatur pariatur aliquid, repellendus ratione at veritatis. Non ipsum et hic enim harum tempore quia aliquam est perferendis velit, at eligendi, excepturi fugit, veritatis nemo? Perspiciatis adipisci voluptas omnis similique, est aliquid placeat optio aut aperiam obcaecati totam vitae nesciunt molestias nam doloribus porro repudiandae culpa veritatis explicabo veniam! Nulla minus dolorem reiciendis nesciunt placeat fugiat ratione in incidunt illum sapiente! Doloremque praesentium assumenda beatae voluptatum cumque, iure quaerat voluptatem porro inventore maiores, animi illum. Voluptate consequatur quae praesentium, repellat inventore voluptatum eveniet odio, laboriosam facilis sint, ad eaque! Iste voluptatum blanditiis, aspernatur aperiam eum ea incidunt aut at, facilis eligendi temporibus sit voluptates, quisquam odit vitae consectetur non nesciunt dolor doloribus necessitatibus totam! Ullam deleniti quidem molestiae, neque minima numquam ut sint velit quia reiciendis commodi quisquam quod, aliquid eos, possimus suscipit alias necessitatibus. Laudantium nulla eum iste iusto porro dicta aliquid necessitatibus aut molestias commodi in accusamus, pariatur facilis harum illo perferendis. Esse, reiciendis repellat. Blanditiis rerum tempore, architecto omnis accusamus aliquid pariatur inventore earum.
-            Lorem ipsum dolor sit amet consectetur adipisicing elit. Quos praesentium incidunt dicta quam. Libero accusantium adipisci nisi, architecto quas tenetur eius, inventore cum perspiciatis recusandae, distinctio voluptates aut iusto expedita quae ullam possimus. Consequatur pariatur aliquid, repellendus ratione at veritatis. Non ipsum et hic enim harum tempore quia aliquam est perferendis velit, at eligendi, excepturi fugit, veritatis nemo? Perspiciatis adipisci voluptas omnis similique, est aliquid placeat optio aut aperiam obcaecati totam vitae nesciunt molestias nam doloribus porro repudiandae culpa veritatis explicabo veniam! Nulla minus dolorem reiciendis nesciunt placeat fugiat ratione in incidunt illum sapiente! Doloremque praesentium assumenda beatae voluptatum cumque, iure quaerat voluptatem porro inventore maiores, animi illum. Voluptate consequatur quae praesentium, repellat inventore voluptatum eveniet odio, laboriosam facilis sint, ad eaque! Iste voluptatum blanditiis, aspernatur aperiam eum ea incidunt aut at, facilis eligendi temporibus sit voluptates, quisquam odit vitae consectetur non nesciunt dolor doloribus necessitatibus totam! Ullam deleniti quidem molestiae, neque minima numquam ut sint velit quia reiciendis commodi quisquam quod, aliquid eos, possimus suscipit alias necessitatibus. Laudantium nulla eum iste iusto porro dicta aliquid necessitatibus aut molestias commodi in accusamus, pariatur facilis harum illo perferendis. Esse, reiciendis repellat. Blanditiis rerum tempore, architecto omnis accusamus aliquid pariatur inventore earum.
+            <p>
+                Steering
+                <input type="range" id="steer_slider" min="-100" max="100" value="0" oninput="steer_change()" onchange="steer_reset()">
+            </p>
+            <p>
+                Throttle
+                <input type="range" id="throttle_slider" min="-100" max="100" value="0" oninput="throttle_change()" onchange="throttle_reset()">
+            </p>
         </div>
         <img src="placeholder.jpg" id="videoStream">
         <canvas id="arm_canvas"></canvas>

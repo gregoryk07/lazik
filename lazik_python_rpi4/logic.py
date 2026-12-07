@@ -10,16 +10,19 @@ import time
 
 driveMotors = None
 statusled = None
+servos = None
 
 osVersion = "2.0"
 
-def setup(ver, dMotors, sled):
-    global driveMotors, statusled, osVersion
+def setup(ver, dMotors, sled, ser):
+    global driveMotors, statusled, osVersion, servos
     driveMotors = dMotors
     statusled = sled
     osVersion = ver
+    servos = ser
     print(driveMotors)
     print(statusled)
+    print(servos)
 
 def get_cpu_temperature():
     try:
@@ -32,7 +35,7 @@ def handleCommand(command):
     global osVersion, driveMotors
     if isinstance(command, bytes):
         log("BYTES RECEIVED", "MAIN", "COMMAND HANDLING")
-
+        print(command[0] )
         match command[0]:
             case 0x01: # GET DATA
                 psutil.cpu_percent(interval=None)
@@ -62,8 +65,13 @@ def handleCommand(command):
                     return json.dumps({"status": 400})
             case 0x06: # SET STEER
                 try:
-                    return json.dumps({"status": "NOT IMPLEMENTED"})
-                except:
+                    val = command[1] / 255
+                    val_s = val
+                    if command[2] > 0:
+                        val_s = val_s * -1
+                    servos.setSteer(val_s)
+                    return json.dumps({"status": 200})
+                except Exception as e:
                     return json.dumps({"status": 400})
             case 0x07: # SET ARM DESIRED POSITION
                 try:

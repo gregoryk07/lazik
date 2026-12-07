@@ -12,16 +12,18 @@ from lazik_logs import log
 
 motoRPin1 = None
 motoRPin2 = None
-enablePin = None
+enablePin1 = None
+enablePin2 = None
 
 enginePower = 0
 
 #L293D pins
 def setup():
-    global motoRPin1, motoRPin2, enablePin
-    motoRPin1 = DigitalOutputDevice(27)
-    motoRPin2 = DigitalOutputDevice(17)
-    enablePin = PWMOutputDevice(22,frequency=1000)
+    global motoRPin1, motoRPin2, enablePin1, enablePin2
+    motoRPin1 = DigitalOutputDevice(20)
+    motoRPin2 = DigitalOutputDevice(21)
+    enablePin1 = PWMOutputDevice(12,frequency=1000)
+    enablePin2 = PWMOutputDevice(13,frequency=1000)
 
 
 def mapNUM(value,fromLow,fromHigh,toLow,toHigh):
@@ -46,7 +48,8 @@ def motor(speed):
     if value < 0:
         enginePower *= -1
     log("ENGINE POWER SET TO " + str(enginePower), "MAIN", "DRIVE MOTORS")
-    enablePin.value = b / 100.0     # set dc value as the duty cycle
+    enablePin1.value = b / 100.0     # set dc value as the duty cycle
+    enablePin2.value = b / 100.0     # set dc value as the duty cycle
     # print ('The PWM duty cycle is %d%%\n'%(abs(value)*100/127))   # print PMW duty cycle.
 
 def destroy():
